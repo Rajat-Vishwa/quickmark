@@ -20,9 +20,15 @@ class StylePreset(str, Enum):
 @dataclass(slots=True)
 class StyleParameters:
     corner_radius_ratio: float
+    chamfer_ratio: float
     fracture_density: float
     connector_density: float
+    bleed_density: float
     cutout_density: float
+    merge_density: float
+    vein_density: float
+    ornament_scale: float
+    effect_strength: float
     halo: bool
     ornament_margin_modules: int = 2
 
@@ -39,10 +45,12 @@ class PipelineConfig:
     payload_url: str
     output_dir: Path
     style_preset: StylePreset = StylePreset.FUTURISTIC
+    qr_version: int | None = None
     seed: int = 7
     variant: RenderVariant = RenderVariant.BOTH
     image_size: int = 1400
     repair_attempts: int = 4
+    effect_strength: float = 0.68
     border_modules: int = 4
     module_pitch: int = 20
     provider: ProviderConfig = field(default_factory=ProviderConfig)
@@ -54,3 +62,7 @@ class PipelineConfig:
             raise ValueError("image_size must be at least 256")
         if self.repair_attempts < 1:
             raise ValueError("repair_attempts must be at least 1")
+        if not 0.0 <= self.effect_strength <= 1.0:
+            raise ValueError("effect_strength must be between 0.0 and 1.0")
+        if self.qr_version is not None and not 1 <= self.qr_version <= 40:
+            raise ValueError("qr_version must be between 1 and 40")

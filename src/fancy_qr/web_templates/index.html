@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Futuristic QR Lab</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  </head>
+  <body>
+    <div class="shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Futuristic QR Lab</p>
+          <h1>Dial the disguise until it feels like industrial sci-fi, not a stock QR.</h1>
+          <p class="lede">
+            Tune version, density, styling strength, retries, and render mode with the same validation loop used by the CLI.
+          </p>
+        </div>
+        <div class="hero-card">
+          <div class="metric">
+            <span>Detected QR Version</span>
+            <strong id="metric-version">Auto</strong>
+          </div>
+          <div class="metric">
+            <span>Repair Attempt Used</span>
+            <strong id="metric-attempt">0</strong>
+          </div>
+          <div class="metric">
+            <span>Scan Status</span>
+            <strong id="metric-scan">Waiting</strong>
+          </div>
+        </div>
+      </section>
+
+      <main class="layout">
+        <section class="controls-panel">
+          <form id="qr-form">
+            <label class="field field-wide">
+              <span>Payload URL</span>
+              <input type="url" name="payload_url" value="https://example.com/fancy" required>
+            </label>
+
+            <div class="grid-two">
+              <label class="field">
+                <span>Style Preset</span>
+                <select name="style_preset">
+                  {% for preset in presets %}
+                  <option value="{{ preset }}">{{ preset }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label class="field">
+                <span>Render Variant</span>
+                <select name="variant">
+                  {% for variant in variants %}
+                  <option value="{{ variant }}">{{ variant }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+            </div>
+
+            <div class="grid-two">
+              <label class="field">
+                <span>QR Version</span>
+                <select name="qr_version" id="qr-version">
+                  <option value="">Auto</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Seed</span>
+                <input type="number" name="seed" value="42" min="0" step="1">
+              </label>
+            </div>
+
+            <label class="field slider-field">
+              <div class="slider-head">
+                <span>Effect Strength</span>
+                <strong id="effect-strength-value">0.82</strong>
+              </div>
+              <input type="range" name="effect_strength" min="0" max="1" step="0.01" value="0.82">
+            </label>
+
+            <label class="field slider-field">
+              <div class="slider-head">
+                <span>Preview Size</span>
+                <strong id="size-value">1400</strong>
+              </div>
+              <input type="range" name="size" min="512" max="2200" step="64" value="1400">
+            </label>
+
+            <label class="field slider-field">
+              <div class="slider-head">
+                <span>Repair Attempts</span>
+                <strong id="repair-attempts-value">4</strong>
+              </div>
+              <input type="range" name="repair_attempts" min="1" max="6" step="1" value="4">
+            </label>
+
+            <div class="actions">
+              <button type="submit">Render Preview</button>
+              <button type="button" class="ghost" id="randomize-seed">Randomize Seed</button>
+            </div>
+          </form>
+          <p class="status" id="status-line">Ready for preview.</p>
+        </section>
+
+        <section class="preview-panel">
+          <div class="preview-grid" id="preview-grid"></div>
+        </section>
+      </main>
+    </div>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>

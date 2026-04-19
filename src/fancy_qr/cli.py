@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from .config import PipelineConfig, ProviderConfig, RenderVariant, StylePreset
+from .errors import QRVersionSelectionError
 from .pipeline import run_pipeline
 
 
@@ -11,11 +13,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Generate futuristic scannable QR codes.")
     parser.add_argument("--payload-url", required=True)
     parser.add_argument("--style-preset", choices=[item.value for item in StylePreset], default=StylePreset.FUTURISTIC.value)
+    parser.add_argument("--qr-version", type=int, help="Optional fixed QR version between 1 and 40. Omit for automatic sizing.")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--variant", choices=[item.value for item in RenderVariant], default=RenderVariant.BOTH.value)
     parser.add_argument("--size", type=int, default=1400)
     parser.add_argument("--repair-attempts", type=int, default=4)
+    parser.add_argument("--effect-strength", type=float, default=0.68)
     parser.add_argument("--provider-config")
     return parser
 
@@ -27,15 +31,24 @@ def main() -> None:
         payload_url=args.payload_url,
         output_dir=args.output_dir,
         style_preset=StylePreset(args.style_preset),
+        qr_version=args.qr_version,
         seed=args.seed,
         variant=RenderVariant(args.variant),
         image_size=args.size,
         repair_attempts=args.repair_attempts,
+        effect_strength=args.effect_strength,
         provider=ProviderConfig(enabled=bool(args.provider_config), raw_config=args.provider_config),
     )
-    result = run_pipeline(config)
+    try:
+        result = run_pipeline(config)
+    except QRVersionSelectionError as exc:
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from exc
     for asset in result.assets:
-        print(f"{asset.variant.value}: {asset.png_path} {asset.svg_path} decoded={asset.decoded_payload == result.payload_url}")
+        print(
+            f"{asset.variant.value}: {asset.png_path} {asset.svg_path} "
+            f"decoded={asset.decoded_payload == result.payload_url} qr_version={result.qr_version}"
+        )
 
 
 if __name__ == "__main__":

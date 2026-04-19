@@ -9,6 +9,7 @@ description = "Offline-capable CLI for generating futuristic, scannable QR codes
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+  "Flask>=3.0.0",
   "opencv-python-headless>=4.10.0.84",
   "Pillow>=10.0.0",
   "segno>=1.6.1",
@@ -21,6 +22,7 @@ dev = [
 
 [project.scripts]
 fancy-qr = "fancy_qr.cli:main"
+fancy-qr-ui = "fancy_qr.web:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

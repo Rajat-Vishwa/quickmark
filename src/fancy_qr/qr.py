@@ -1,17 +1,25 @@
 from __future__ import annotations
+import re
 
 import segno
+from segno import DataOverflowError
 from segno import consts
 
+from .errors import QRVersionSelectionError
 from .types import QRGrid
 
 
-def build_qr_grid(payload_url: str, border: int) -> QRGrid:
-    code = segno.make_qr(payload_url, error="h", boost_error=False)
+def build_qr_grid(payload_url: str, border: int, qr_version: int | None = None) -> QRGrid:
+    try:
+        code = segno.make_qr(payload_url, error="h", boost_error=False, version=qr_version)
+    except DataOverflowError as exc:
+        if qr_version is None:
+            raise
+        raise QRVersionSelectionError(qr_version, proposed_version=_extract_proposed_version(str(exc))) from exc
     matrix = [[bool(cell) for cell in row] for row in code.matrix]
     size = len(matrix)
     protected = _build_protected_mask(size=size, version=code.version)
-    return QRGrid(matrix=matrix, protected=protected, size=size, border=border)
+    return QRGrid(matrix=matrix, protected=protected, size=size, version=code.version, border=border)
 
 
 def _build_protected_mask(size: int, version: int) -> list[list[bool]]:
@@ -63,3 +71,10 @@ def _alignment_centers(version: int, size: int) -> list[int]:
         return []
     positions = list(consts.ALIGNMENT_POS[version - 2])
     return [pos for pos in positions if 0 <= pos < size]
+
+
+def _extract_proposed_version(message: str) -> int | None:
+    match = re.search(r"Proposal:\s*version\s+(\d+)", message)
+    if not match:
+        return None
+    return int(match.group(1))

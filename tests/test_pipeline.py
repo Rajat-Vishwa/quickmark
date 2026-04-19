@@ -33,6 +33,7 @@ def test_pipeline_exports_both_variants() -> None:
         )
     )
     assert len(result.assets) == 2
+    assert result.qr_version >= 1
     assert all(asset.png_path.exists() for asset in result.assets)
     assert all(asset.svg_path.exists() for asset in result.assets)
     shutil.rmtree(tmp_path)
@@ -55,6 +56,7 @@ def test_pipeline_validates_multiple_payload_lengths() -> None:
             )
         )
         assert result.assets[0].decoded_payload == payload
+        assert result.qr_version >= 1
     shutil.rmtree(tmp_path)
 
 

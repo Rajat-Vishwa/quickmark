@@ -1,0 +1,37 @@
+from fancy_qr.web import app
+
+
+def test_web_generate_returns_preview_payload() -> None:
+    client = app.test_client()
+    response = client.post(
+        "/api/generate",
+        json={
+            "payload_url": "https://example.com/ui",
+            "style_preset": "futuristic",
+            "variant": "both",
+            "effect_strength": 0.72,
+            "seed": 14,
+            "size": 1024,
+            "repair_attempts": 4,
+            "qr_version": None,
+        },
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["qr_version"] >= 1
+    assert len(payload["assets"]) == 2
+    assert payload["assets"][0]["png_data_url"].startswith("data:image/png;base64,")
+
+
+def test_web_generate_rejects_too_small_fixed_version() -> None:
+    client = app.test_client()
+    response = client.post(
+        "/api/generate",
+        json={
+            "payload_url": "https://example.com/really/long/path?utm_source=qr&campaign=future&id=1234567890",
+            "qr_version": 1,
+        },
+    )
+    assert response.status_code == 400
+    payload = response.get_json()
+    assert payload["proposed_version"] is not None

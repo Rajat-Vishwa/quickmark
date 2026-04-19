@@ -24,7 +24,19 @@ uv run fancy-qr --payload-url https://example.com --output-dir out --variant bot
 uv run fancy-qr ^
   --payload-url https://example.com ^
   --style-preset futuristic ^
+  --qr-version 5 ^
+  --effect-strength 0.82 ^
   --seed 42 ^
   --output-dir out ^
   --variant both
 ```
+
+Leave `--qr-version` out for automatic sizing, or set it to `1..40` to force a less dense or more dense QR. If the selected version is too small for the URL, the pipeline stops with a warning and suggests the minimum larger version.
+
+## UI Lab
+
+```bash
+uv run fancy-qr-ui
+```
+
+Then open `http://127.0.0.1:8000` to tune parameters and see live validated previews.

@@ -24,7 +24,7 @@ def render_png(styled: StyledQR, image_size: int, variant: RenderVariant) -> Ima
         _draw_screen_background(draw, canvas_size, pitch)
 
     for module in styled.modules:
-        if not module.active:
+        if not module.active or module.skip_render:
             continue
         x0 = (module.col + styled.border) * pitch
         y0 = (module.row + styled.border) * pitch
@@ -55,7 +55,7 @@ def render_svg(styled: StyledQR, image_size: int, variant: RenderVariant) -> str
             )
 
     for module in styled.modules:
-        if not module.active:
+        if not module.active or module.skip_render:
             continue
         x0 = (module.col + styled.border) * pitch
         y0 = (module.row + styled.border) * pitch
@@ -110,47 +110,141 @@ def _draw_module(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, x0
     else:
         radius = int(module.radius_ratio * pitch)
     fill = BLACK
-    box = (x0 + padding, y0 + padding, x0 + pitch - padding, y0 + pitch - padding)
-    if radius > 0:
-        draw.rounded_rectangle(box, radius=radius, fill=fill)
-    else:
-        draw.rectangle(box, fill=fill)
+    span_w_px = module.span_w * pitch
+    span_h_px = module.span_h * pitch
+    box = (x0 + padding, y0 + padding, x0 + span_w_px - padding, y0 + span_h_px - padding)
+    _draw_base_shape(draw, module, box, fill, radius)
 
     if module.protected or variant is RenderVariant.PRINT:
         return
 
     notch = max(2, pitch // 5)
+    mid_x = x0 + span_w_px // 2
+    mid_y = y0 + span_h_px // 2
     if module.notch_top:
-        draw.polygon([(x0 + pitch // 2, y0 + padding), (x0 + pitch // 2 - notch, y0 + notch), (x0 + pitch // 2 + notch, y0 + notch)], fill=WHITE)
+        draw.polygon([(mid_x, y0 + padding), (mid_x - notch, y0 + notch), (mid_x + notch, y0 + notch)], fill=WHITE)
     if module.notch_right:
-        draw.polygon([(x0 + pitch - padding, y0 + pitch // 2), (x0 + pitch - notch, y0 + pitch // 2 - notch), (x0 + pitch - notch, y0 + pitch // 2 + notch)], fill=WHITE)
+        draw.polygon([(x0 + span_w_px - padding, mid_y), (x0 + span_w_px - notch, mid_y - notch), (x0 + span_w_px - notch, mid_y + notch)], fill=WHITE)
     if module.notch_bottom:
-        draw.polygon([(x0 + pitch // 2, y0 + pitch - padding), (x0 + pitch // 2 - notch, y0 + pitch - notch), (x0 + pitch // 2 + notch, y0 + pitch - notch)], fill=WHITE)
+        draw.polygon([(mid_x, y0 + span_h_px - padding), (mid_x - notch, y0 + span_h_px - notch), (mid_x + notch, y0 + span_h_px - notch)], fill=WHITE)
     if module.notch_left:
-        draw.polygon([(x0 + padding, y0 + pitch // 2), (x0 + notch, y0 + pitch // 2 - notch), (x0 + notch, y0 + pitch // 2 + notch)], fill=WHITE)
+        draw.polygon([(x0 + padding, mid_y), (x0 + notch, mid_y - notch), (x0 + notch, mid_y + notch)], fill=WHITE)
 
     connector_width = max(2, pitch // 4)
     if module.connector_right:
-        draw.rectangle((x0 + pitch // 2, y0 + pitch // 2 - connector_width // 2, x0 + pitch + padding, y0 + pitch // 2 + connector_width // 2), fill=fill)
+        draw.rectangle((mid_x, mid_y - connector_width // 2, x0 + span_w_px + padding, mid_y + connector_width // 2), fill=fill)
     if module.connector_down:
-        draw.rectangle((x0 + pitch // 2 - connector_width // 2, y0 + pitch // 2, x0 + pitch // 2 + connector_width // 2, y0 + pitch + padding), fill=fill)
+        draw.rectangle((mid_x - connector_width // 2, mid_y, mid_x + connector_width // 2, y0 + span_h_px + padding), fill=fill)
+    if module.bleed_right:
+        bleed = max(2, pitch // 6)
+        draw.rectangle((x0 + span_w_px - bleed, y0 + padding, x0 + span_w_px + bleed, y0 + span_h_px - padding), fill=fill)
+    if module.bleed_down:
+        bleed = max(2, pitch // 6)
+        draw.rectangle((x0 + padding, y0 + span_h_px - bleed, x0 + span_w_px - padding, y0 + span_h_px + bleed), fill=fill)
+    _draw_veins(draw, module, pitch, x0, y0)
 
     _draw_ornament(draw, module, pitch, x0, y0)
 
 
+def _draw_base_shape(
+    draw: ImageDraw.ImageDraw,
+    module: StyledModule,
+    box: tuple[int, int, int, int],
+    fill: int,
+    radius: int,
+) -> None:
+    left, top, right, bottom = box
+    if module.protected:
+        draw.rectangle(box, fill=fill)
+        return
+    chamfer = int(min(right - left, bottom - top) * module.chamfer_ratio)
+    if chamfer > 0 and any((module.chamfer_tl, module.chamfer_tr, module.chamfer_br, module.chamfer_bl)):
+        points = [
+            (left + (chamfer if module.chamfer_tl else 0), top),
+            (right - (chamfer if module.chamfer_tr else 0), top),
+            (right, top + (chamfer if module.chamfer_tr else 0)),
+            (right, bottom - (chamfer if module.chamfer_br else 0)),
+            (right - (chamfer if module.chamfer_br else 0), bottom),
+            (left + (chamfer if module.chamfer_bl else 0), bottom),
+            (left, bottom - (chamfer if module.chamfer_bl else 0)),
+            (left, top + (chamfer if module.chamfer_tl else 0)),
+        ]
+        draw.polygon(points, fill=fill)
+        return
+    if radius > 0:
+        draw.rounded_rectangle(box, radius=radius, fill=fill)
+    else:
+        draw.rectangle(box, fill=fill)
+
+
+def _draw_veins(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, x0: int, y0: int) -> None:
+    span_w_px = module.span_w * pitch
+    span_h_px = module.span_h * pitch
+    vein = max(1, pitch // 10)
+    if module.vein_horizontal:
+        draw.rectangle(
+            (x0 + pitch // 4, y0 + span_h_px // 2 - vein // 2, x0 + span_w_px - pitch // 4, y0 + span_h_px // 2 + vein // 2),
+            fill=WHITE,
+        )
+    if module.vein_vertical:
+        draw.rectangle(
+            (x0 + span_w_px // 2 - vein // 2, y0 + pitch // 4, x0 + span_w_px // 2 + vein // 2, y0 + span_h_px - pitch // 4),
+            fill=WHITE,
+        )
+
+
 def _draw_ornament(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, x0: int, y0: int) -> None:
+    span_w_px = module.span_w * pitch
+    span_h_px = module.span_h * pitch
+    scale = max(0.3, module.radius_ratio + module.chamfer_ratio + 0.35)
     if module.ornament == "diamond":
-        inset = max(3, pitch // 3)
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.24 * scale))
         draw.polygon(
-            [(x0 + pitch // 2, y0 + inset), (x0 + pitch - inset, y0 + pitch // 2), (x0 + pitch // 2, y0 + pitch - inset), (x0 + inset, y0 + pitch // 2)],
+            [
+                (x0 + span_w_px // 2, y0 + inset),
+                (x0 + span_w_px - inset, y0 + span_h_px // 2),
+                (x0 + span_w_px // 2, y0 + span_h_px - inset),
+                (x0 + inset, y0 + span_h_px // 2),
+            ],
             fill=WHITE,
         )
     elif module.ornament == "slot":
-        inset = max(3, pitch // 3)
-        draw.rounded_rectangle((x0 + inset, y0 + pitch // 2 - 2, x0 + pitch - inset, y0 + pitch // 2 + 2), radius=2, fill=WHITE)
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.24 * scale))
+        thickness = max(2, pitch // 7)
+        draw.rounded_rectangle((x0 + inset, y0 + span_h_px // 2 - thickness, x0 + span_w_px - inset, y0 + span_h_px // 2 + thickness), radius=thickness, fill=WHITE)
     elif module.ornament == "corner":
-        inset = max(3, pitch // 4)
-        draw.rectangle((x0 + inset, y0 + inset, x0 + inset + 3, y0 + inset + 3), fill=WHITE)
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.18))
+        size = max(3, pitch // 5)
+        draw.rectangle((x0 + inset, y0 + inset, x0 + inset + size, y0 + inset + size), fill=WHITE)
+    elif module.ornament == "hex":
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.2))
+        cx = x0 + span_w_px // 2
+        cy = y0 + span_h_px // 2
+        draw.polygon(
+            [
+                (cx - inset, cy - inset // 2),
+                (cx, cy - inset),
+                (cx + inset, cy - inset // 2),
+                (cx + inset, cy + inset // 2),
+                (cx, cy + inset),
+                (cx - inset, cy + inset // 2),
+            ],
+            fill=WHITE,
+        )
+    elif module.ornament == "chevron":
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.18))
+        cy = y0 + span_h_px // 2
+        draw.polygon(
+            [
+                (x0 + inset, cy - inset),
+                (x0 + span_w_px // 2, cy),
+                (x0 + inset, cy + inset),
+                (x0 + inset + max(2, pitch // 7), cy + inset),
+                (x0 + span_w_px // 2 + max(2, pitch // 8), cy),
+                (x0 + inset + max(2, pitch // 7), cy - inset),
+            ],
+            fill=WHITE,
+        )
 
 
 def _module_svg(module: StyledModule, pitch: int, x0: int, y0: int) -> str:
@@ -158,72 +252,140 @@ def _module_svg(module: StyledModule, pitch: int, x0: int, y0: int) -> str:
         return f'<rect x="{x0}" y="{y0}" width="{pitch}" height="{pitch}" fill="black" />'
 
     padding = max(1, pitch // 10)
+    span_w_px = module.span_w * pitch
+    span_h_px = module.span_h * pitch
     radius = int(module.radius_ratio * pitch)
     x = x0 + padding
     y = y0 + padding
-    width = pitch - padding * 2
-    height = pitch - padding * 2
-    base = (
-        f'<rect x="{x}" y="{y}" width="{width}" height="{height}" '
-        f'rx="{radius}" ry="{radius}" fill="black" />'
-    )
+    width = span_w_px - padding * 2
+    height = span_h_px - padding * 2
+    base = _base_svg(module, x, y, width, height, radius)
     ornaments = []
     if module.connector_right:
         connector_width = max(2, pitch // 4)
         ornaments.append(
-            f'<rect x="{x0 + pitch // 2}" y="{y0 + pitch // 2 - connector_width // 2}" '
+            f'<rect x="{x0 + span_w_px // 2}" y="{y0 + span_h_px // 2 - connector_width // 2}" '
             f'width="{pitch // 2 + padding}" height="{connector_width}" fill="black" />'
         )
     if module.connector_down:
         connector_width = max(2, pitch // 4)
         ornaments.append(
-            f'<rect x="{x0 + pitch // 2 - connector_width // 2}" y="{y0 + pitch // 2}" '
+            f'<rect x="{x0 + span_w_px // 2 - connector_width // 2}" y="{y0 + span_h_px // 2}" '
             f'width="{connector_width}" height="{pitch // 2 + padding}" fill="black" />'
+        )
+    if module.bleed_right:
+        bleed = max(2, pitch // 6)
+        ornaments.append(
+            f'<rect x="{x0 + span_w_px - bleed}" y="{y0 + padding}" width="{bleed * 2}" height="{span_h_px - padding * 2}" fill="black" />'
+        )
+    if module.bleed_down:
+        bleed = max(2, pitch // 6)
+        ornaments.append(
+            f'<rect x="{x0 + padding}" y="{y0 + span_h_px - bleed}" width="{span_w_px - padding * 2}" height="{bleed * 2}" fill="black" />'
         )
     notch = max(2, pitch // 5)
     if module.notch_top:
         ornaments.append(
             '<polygon points="'
-            f'{x0 + pitch // 2},{y0 + padding} '
-            f'{x0 + pitch // 2 - notch},{y0 + notch} '
-            f'{x0 + pitch // 2 + notch},{y0 + notch}" fill="white" />'
+            f'{x0 + span_w_px // 2},{y0 + padding} '
+            f'{x0 + span_w_px // 2 - notch},{y0 + notch} '
+            f'{x0 + span_w_px // 2 + notch},{y0 + notch}" fill="white" />'
         )
     if module.notch_right:
         ornaments.append(
             '<polygon points="'
-            f'{x0 + pitch - padding},{y0 + pitch // 2} '
-            f'{x0 + pitch - notch},{y0 + pitch // 2 - notch} '
-            f'{x0 + pitch - notch},{y0 + pitch // 2 + notch}" fill="white" />'
+            f'{x0 + span_w_px - padding},{y0 + span_h_px // 2} '
+            f'{x0 + span_w_px - notch},{y0 + span_h_px // 2 - notch} '
+            f'{x0 + span_w_px - notch},{y0 + span_h_px // 2 + notch}" fill="white" />'
         )
     if module.notch_bottom:
         ornaments.append(
             '<polygon points="'
-            f'{x0 + pitch // 2},{y0 + pitch - padding} '
-            f'{x0 + pitch // 2 - notch},{y0 + pitch - notch} '
-            f'{x0 + pitch // 2 + notch},{y0 + pitch - notch}" fill="white" />'
+            f'{x0 + span_w_px // 2},{y0 + span_h_px - padding} '
+            f'{x0 + span_w_px // 2 - notch},{y0 + span_h_px - notch} '
+            f'{x0 + span_w_px // 2 + notch},{y0 + span_h_px - notch}" fill="white" />'
         )
     if module.notch_left:
         ornaments.append(
             '<polygon points="'
-            f'{x0 + padding},{y0 + pitch // 2} '
-            f'{x0 + notch},{y0 + pitch // 2 - notch} '
-            f'{x0 + notch},{y0 + pitch // 2 + notch}" fill="white" />'
+            f'{x0 + padding},{y0 + span_h_px // 2} '
+            f'{x0 + notch},{y0 + span_h_px // 2 - notch} '
+            f'{x0 + notch},{y0 + span_h_px // 2 + notch}" fill="white" />'
         )
+    ornaments.extend(_vein_svg(module, pitch, x0, y0, span_w_px, span_h_px))
     if module.ornament == "diamond":
-        inset = max(3, pitch // 3)
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.24))
         ornaments.append(
             '<polygon points="'
-            f'{x0 + pitch // 2},{y0 + inset} '
-            f'{x0 + pitch - inset},{y0 + pitch // 2} '
-            f'{x0 + pitch // 2},{y0 + pitch - inset} '
-            f'{x0 + inset},{y0 + pitch // 2}" fill="white" />'
+            f'{x0 + span_w_px // 2},{y0 + inset} '
+            f'{x0 + span_w_px - inset},{y0 + span_h_px // 2} '
+            f'{x0 + span_w_px // 2},{y0 + span_h_px - inset} '
+            f'{x0 + inset},{y0 + span_h_px // 2}" fill="white" />'
         )
     elif module.ornament == "slot":
-        inset = max(3, pitch // 3)
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.24))
         ornaments.append(
-            f'<rect x="{x0 + inset}" y="{y0 + pitch // 2 - 2}" width="{pitch - inset * 2}" height="4" rx="2" fill="white" />'
+            f'<rect x="{x0 + inset}" y="{y0 + span_h_px // 2 - 2}" width="{span_w_px - inset * 2}" height="4" rx="2" fill="white" />'
         )
     elif module.ornament == "corner":
-        inset = max(3, pitch // 4)
-        ornaments.append(f'<rect x="{x0 + inset}" y="{y0 + inset}" width="3" height="3" fill="white" />')
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.18))
+        size = max(3, pitch // 5)
+        ornaments.append(f'<rect x="{x0 + inset}" y="{y0 + inset}" width="{size}" height="{size}" fill="white" />')
+    elif module.ornament == "hex":
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.2))
+        cx = x0 + span_w_px // 2
+        cy = y0 + span_h_px // 2
+        ornaments.append(
+            '<polygon points="'
+            f'{cx - inset},{cy - inset // 2} '
+            f'{cx},{cy - inset} '
+            f'{cx + inset},{cy - inset // 2} '
+            f'{cx + inset},{cy + inset // 2} '
+            f'{cx},{cy + inset} '
+            f'{cx - inset},{cy + inset // 2}" fill="white" />'
+        )
+    elif module.ornament == "chevron":
+        inset = max(3, int(min(span_w_px, span_h_px) * 0.18))
+        cy = y0 + span_h_px // 2
+        lip = max(2, pitch // 7)
+        ornaments.append(
+            '<polygon points="'
+            f'{x0 + inset},{cy - inset} '
+            f'{x0 + span_w_px // 2},{cy} '
+            f'{x0 + inset},{cy + inset} '
+            f'{x0 + inset + lip},{cy + inset} '
+            f'{x0 + span_w_px // 2 + max(2, pitch // 8)},{cy} '
+            f'{x0 + inset + lip},{cy - inset}" fill="white" />'
+        )
     return "\n".join([base, *ornaments]).replace("&", escape("&"))
+
+
+def _base_svg(module: StyledModule, x: int, y: int, width: int, height: int, radius: int) -> str:
+    chamfer = int(min(width, height) * module.chamfer_ratio)
+    if chamfer > 0 and any((module.chamfer_tl, module.chamfer_tr, module.chamfer_br, module.chamfer_bl)):
+        points = [
+            f"{x + (chamfer if module.chamfer_tl else 0)},{y}",
+            f"{x + width - (chamfer if module.chamfer_tr else 0)},{y}",
+            f"{x + width},{y + (chamfer if module.chamfer_tr else 0)}",
+            f"{x + width},{y + height - (chamfer if module.chamfer_br else 0)}",
+            f"{x + width - (chamfer if module.chamfer_br else 0)},{y + height}",
+            f"{x + (chamfer if module.chamfer_bl else 0)},{y + height}",
+            f"{x},{y + height - (chamfer if module.chamfer_bl else 0)}",
+            f"{x},{y + (chamfer if module.chamfer_tl else 0)}",
+        ]
+        return f'<polygon points="{" ".join(points)}" fill="black" />'
+    return f'<rect x="{x}" y="{y}" width="{width}" height="{height}" rx="{radius}" ry="{radius}" fill="black" />'
+
+
+def _vein_svg(module: StyledModule, pitch: int, x0: int, y0: int, span_w_px: int, span_h_px: int) -> list[str]:
+    parts: list[str] = []
+    vein = max(1, pitch // 10)
+    if module.vein_horizontal:
+        parts.append(
+            f'<rect x="{x0 + pitch // 4}" y="{y0 + span_h_px // 2 - vein // 2}" width="{span_w_px - pitch // 2}" height="{vein}" fill="white" />'
+        )
+    if module.vein_vertical:
+        parts.append(
+            f'<rect x="{x0 + span_w_px // 2 - vein // 2}" y="{y0 + pitch // 4}" width="{vein}" height="{span_h_px - pitch // 2}" fill="white" />'
+        )
+    return parts
