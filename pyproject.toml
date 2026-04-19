@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "futuristic-qr-pipeline"
+version = "0.1.0"
+description = "Offline-capable CLI for generating futuristic, scannable QR codes."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "opencv-python-headless>=4.10.0.84",
+  "Pillow>=10.0.0",
+  "segno>=1.6.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.2.0",
+]
+
+[project.scripts]
+fancy-qr = "fancy_qr.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-p", "no:cacheprovider"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fancy_qr"]

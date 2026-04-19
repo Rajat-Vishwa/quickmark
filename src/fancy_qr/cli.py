@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from .config import PipelineConfig, ProviderConfig, RenderVariant, StylePreset
+from .pipeline import run_pipeline
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Generate futuristic scannable QR codes.")
+    parser.add_argument("--payload-url", required=True)
+    parser.add_argument("--style-preset", choices=[item.value for item in StylePreset], default=StylePreset.FUTURISTIC.value)
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--variant", choices=[item.value for item in RenderVariant], default=RenderVariant.BOTH.value)
+    parser.add_argument("--size", type=int, default=1400)
+    parser.add_argument("--repair-attempts", type=int, default=4)
+    parser.add_argument("--provider-config")
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    config = PipelineConfig(
+        payload_url=args.payload_url,
+        output_dir=args.output_dir,
+        style_preset=StylePreset(args.style_preset),
+        seed=args.seed,
+        variant=RenderVariant(args.variant),
+        image_size=args.size,
+        repair_attempts=args.repair_attempts,
+        provider=ProviderConfig(enabled=bool(args.provider_config), raw_config=args.provider_config),
+    )
+    result = run_pipeline(config)
+    for asset in result.assets:
+        print(f"{asset.variant.value}: {asset.png_path} {asset.svg_path} decoded={asset.decoded_payload == result.payload_url}")
+
+
+if __name__ == "__main__":
+    main()
