@@ -53,7 +53,7 @@ def main() -> None:
     for asset in result.assets:
         print(
             f"{asset.variant.value}: {asset.png_path} {asset.svg_path} "
-            f"decoded={asset.decoded_payload == result.payload_url} qr_version={result.qr_version or 'n/a'}"
+            f"decoded={asset.decoded_payload == result.payload_url} code_version={result.qr_version or 'n/a'}"
         )
 
 

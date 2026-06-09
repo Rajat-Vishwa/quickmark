@@ -79,6 +79,25 @@ def test_pipeline_exports_pdf417_barcode() -> None:
     shutil.rmtree(tmp_path)
 
 
+def test_pipeline_exports_code128_barcode() -> None:
+    tmp_path = scratch_dir("code128")
+    result = run_pipeline(
+        PipelineConfig(
+            payload_url="INV-10029-A",
+            output_dir=tmp_path,
+            code_type=CodeType.CODE128,
+            variant=RenderVariant.SCREEN,
+            image_size=768,
+        )
+    )
+    assert result.qr_version == 0
+    assert len(result.assets) == 1
+    assert result.assets[0].decoded_payload == "INV-10029-A"
+    assert result.assets[0].png_path.exists()
+    assert result.assets[0].svg_path.exists()
+    shutil.rmtree(tmp_path)
+
+
 def test_screen_variant_has_extra_tones_while_print_stays_binary() -> None:
     tmp_path = scratch_dir("tones")
     result = run_pipeline(

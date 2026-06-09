@@ -1,11 +1,12 @@
 # QR Generator
 
-`fancy-qr` generates QR codes and PDF417 2D barcodes for URLs, plain text, Wi-Fi strings, contact cards, and other payloads.
+`fancy-qr` generates QR codes, PDF417 2D barcodes, and Code 128 1D barcodes for URLs, plain text, Wi-Fi strings, contact cards, and other payloads.
 
 ## Features
 
 - Standard QR generation
 - PDF417 2D barcode generation
+- Code 128 1D barcode generation
 - Optional deterministic QR styling with seeded effects
 - Protected QR masking to preserve critical scan structures
 - Print-safe and screen-preview render variants
@@ -24,6 +25,12 @@ For a PDF417 2D barcode:
 
 ```bash
 uv run fancy-qr --payload-url "PDF417 sample text" --code-type pdf417 --output-dir out --variant screen
+```
+
+For a Code 128 1D barcode:
+
+```bash
+uv run fancy-qr --payload-url "INV-10029-A" --code-type code128 --output-dir out --variant screen
 ```
 
 ## Example

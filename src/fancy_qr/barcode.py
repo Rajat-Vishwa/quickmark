@@ -3,7 +3,41 @@ from __future__ import annotations
 from io import BytesIO
 
 import pdf417gen
+from barcode import Code128
+from barcode.writer import ImageWriter, SVGWriter
 from PIL import Image
+
+
+def render_code128_png(payload: str, image_size: int) -> Image.Image:
+    barcode = Code128(payload, writer=ImageWriter())
+    module_width = max(0.18, min(0.45, image_size / 2800))
+    image = barcode.render(
+        {
+            "module_width": module_width,
+            "module_height": max(12, min(32, image_size // 42)),
+            "quiet_zone": 4,
+            "write_text": False,
+            "background": "white",
+            "foreground": "black",
+        }
+    )
+    return image.convert("L")
+
+
+def render_code128_svg(payload: str, image_size: int) -> str:
+    barcode = Code128(payload, writer=SVGWriter())
+    module_width = max(0.18, min(0.45, image_size / 2800))
+    svg_bytes = barcode.render(
+        {
+            "module_width": module_width,
+            "module_height": max(12, min(32, image_size // 42)),
+            "quiet_zone": 4,
+            "write_text": False,
+            "background": "white",
+            "foreground": "black",
+        }
+    )
+    return svg_bytes.decode("utf-8")
 
 
 def render_pdf417_png(payload: str, image_size: int) -> Image.Image:

@@ -61,6 +61,26 @@ def test_web_generate_pdf417_barcode() -> None:
     assert payload["assets"][0]["svg_data_url"].startswith("data:image/svg+xml;base64,")
 
 
+def test_web_generate_code128_barcode() -> None:
+    client = app.test_client()
+    response = client.post(
+        "/api/generate",
+        json={
+            "payload_text": "INV-10029-A",
+            "code_type": "code128",
+            "variant": "screen",
+            "size": 768,
+        },
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["code_type"] == "code128"
+    assert payload["qr_version"] == 0
+    assert len(payload["assets"]) == 1
+    assert payload["assets"][0]["png_data_url"].startswith("data:image/png;base64,")
+    assert payload["assets"][0]["svg_data_url"].startswith("data:image/svg+xml;base64,")
+
+
 def test_web_generate_rejects_too_small_fixed_version() -> None:
     client = app.test_client()
     response = client.post(

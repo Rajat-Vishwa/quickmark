@@ -40,8 +40,6 @@ function syncMode() {
   presetControls.hidden = !isStyled;
   styledControls.hidden = !isStyled;
   randomizeSeed.hidden = !isStyled;
-  metricAttempt.closest(".metric").hidden = !isStyled;
-  metricVersion.closest(".metric").hidden = !isQr;
   generateButton.textContent = isQr ? "Generate QR" : "Generate Barcode";
 }
 
@@ -77,7 +75,7 @@ function formPayload() {
 }
 
 async function renderPreview() {
-  statusLine.textContent = codeTypeSelect.value === "qr" ? "Generating and validating QR..." : "Generating PDF417 barcode...";
+  statusLine.textContent = codeTypeSelect.value === "qr" ? "Generating QR..." : "Generating barcode...";
   try {
     const response = await fetch("/api/generate", {
       method: "POST",
@@ -88,8 +86,8 @@ async function renderPreview() {
     if (!response.ok) {
       throw data;
     }
-    metricVersion.textContent = data.qr_version ? `V${data.qr_version}` : "n/a";
-    metricAttempt.textContent = String(data.attempt_used);
+    metricVersion.textContent = data.code_type === "qr" ? `QR version ${data.qr_version}` : data.code_type.toUpperCase();
+    metricAttempt.textContent = data.code_type === "qr" && data.attempt_used ? `Repair attempt ${data.attempt_used}` : "";
     metricScan.textContent = data.code_type === "qr" ? (data.assets.every((asset) => asset.decoded) ? "Validated" : "Partial") : "Generated";
     statusLine.textContent = data.code_type === "qr" ? "QR ready." : "Barcode ready.";
     previewGrid.innerHTML = "";
@@ -99,7 +97,7 @@ async function renderPreview() {
       card.innerHTML = `
         <header>
           <strong>${asset.variant}</strong>
-          <span class="badge ${asset.decoded ? "" : "bad"}">${asset.decoded ? "Scannable" : "Unverified"}</span>
+          <span class="badge ${asset.decoded ? "" : "bad"}">${data.code_type === "qr" ? (asset.decoded ? "Scannable" : "Unverified") : "Generated"}</span>
         </header>
         <div class="preview-frame">
           <img src="${asset.png_data_url}" alt="${asset.variant} ${data.code_type} code">

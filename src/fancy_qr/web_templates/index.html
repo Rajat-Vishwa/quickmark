@@ -8,28 +8,6 @@
   </head>
   <body>
     <div class="shell">
-      <section class="hero">
-        <div>
-          <p class="eyebrow">QR Generator</p>
-          <h1>Create clean codes for any text.</h1>
-          <p class="lede">Generate standard QR codes, stylized QR codes, or PDF417 2D barcodes from the same simple form.</p>
-        </div>
-        <div class="hero-card">
-          <div class="metric">
-            <span>Detected QR Version</span>
-            <strong id="metric-version">Auto</strong>
-          </div>
-          <div class="metric">
-            <span>Repair Attempt Used</span>
-            <strong id="metric-attempt">0</strong>
-          </div>
-          <div class="metric">
-            <span>Scan Status</span>
-            <strong id="metric-scan">Waiting</strong>
-          </div>
-        </div>
-      </section>
-
       <main class="layout">
         <section class="controls-panel">
           <form id="qr-form">
@@ -39,7 +17,7 @@
             </label>
 
             <div class="grid-two">
-              <label class="field" id="qr-mode-field">
+              <label class="field">
                 <span>Code Type</span>
                 <select name="code_type" id="code-type">
                   {% for code_type in code_types %}
@@ -47,7 +25,7 @@
                   {% endfor %}
                 </select>
               </label>
-              <label class="field">
+              <label class="field" id="qr-mode-field">
                 <span>QR Style</span>
                 <select name="qr_mode" id="qr-mode">
                   {% for mode in qr_modes %}
@@ -134,6 +112,11 @@
         </section>
 
         <section class="preview-panel">
+          <div class="preview-meta">
+            <span id="metric-version">Auto</span>
+            <span id="metric-attempt">0</span>
+            <span id="metric-scan">Waiting</span>
+          </div>
           <div class="preview-grid" id="preview-grid"></div>
         </section>
       </main>

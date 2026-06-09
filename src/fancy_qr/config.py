@@ -14,6 +14,7 @@ class RenderVariant(str, Enum):
 class CodeType(str, Enum):
     QR = "qr"
     PDF417 = "pdf417"
+    CODE128 = "code128"
 
 
 class QRMode(str, Enum):

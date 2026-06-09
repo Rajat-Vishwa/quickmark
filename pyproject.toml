@@ -13,6 +13,7 @@ dependencies = [
   "opencv-python-headless>=4.10.0.84",
   "pdf417gen>=0.8.1",
   "Pillow>=10.0.0",
+  "python-barcode>=0.16.1",
   "segno>=1.6.1",
 ]
 

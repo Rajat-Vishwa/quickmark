@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .barcode import render_pdf417_png, render_pdf417_svg
+from .barcode import render_code128_png, render_code128_svg, render_pdf417_png, render_pdf417_svg
 from .config import CodeType, PipelineConfig, QRMode, RenderVariant
 from .presets import resolve_style_parameters
 from .providers import load_provider
@@ -29,7 +29,11 @@ def run_pipeline(config: PipelineConfig) -> PipelineResult:
 
 def run_preview(config: PipelineConfig) -> PreviewResult:
     if config.code_type is CodeType.PDF417:
-        assets = _render_pdf417_variants(config)
+        assets = _render_barcode_variants(config, render_pdf417_png, render_pdf417_svg)
+        return PreviewResult(payload_url=config.payload_url, qr_version=0, attempt_used=0, assets=assets)
+
+    if config.code_type is CodeType.CODE128:
+        assets = _render_barcode_variants(config, render_code128_png, render_code128_svg)
         return PreviewResult(payload_url=config.payload_url, qr_version=0, attempt_used=0, assets=assets)
 
     grid = build_qr_grid(config.payload_url, border=config.border_modules, qr_version=config.qr_version)
@@ -51,16 +55,16 @@ def run_preview(config: PipelineConfig) -> PreviewResult:
     raise RuntimeError("Failed to generate a scannable QR code after all repair attempts")
 
 
-def _render_pdf417_variants(config: PipelineConfig) -> list[RenderedPreviewAsset]:
+def _render_barcode_variants(config: PipelineConfig, render_image, render_vector) -> list[RenderedPreviewAsset]:
     variants = [RenderVariant.PRINT, RenderVariant.SCREEN] if config.variant is RenderVariant.BOTH else [config.variant]
     assets: list[RenderedPreviewAsset] = []
     for variant in variants:
-        image = render_pdf417_png(config.payload_url, image_size=config.image_size)
+        image = render_image(config.payload_url, image_size=config.image_size)
         assets.append(
             RenderedPreviewAsset(
                 variant=variant,
                 png_bytes=image_to_bytes(image),
-                svg_text=render_pdf417_svg(config.payload_url, image_size=config.image_size),
+                svg_text=render_vector(config.payload_url, image_size=config.image_size),
                 decoded_payload=config.payload_url,
             )
         )
