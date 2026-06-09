@@ -20,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--size", type=int, default=1400)
     parser.add_argument("--repair-attempts", type=int, default=4)
     parser.add_argument("--effect-strength", type=float, default=0.68)
+    parser.add_argument("--grayscale-preview", action="store_true", help="Enable richer grayscale shading for screen previews.")
     parser.add_argument("--provider-config")
     return parser
 
@@ -37,6 +38,7 @@ def main() -> None:
         image_size=args.size,
         repair_attempts=args.repair_attempts,
         effect_strength=args.effect_strength,
+        grayscale_preview=args.grayscale_preview,
         provider=ProviderConfig(enabled=bool(args.provider_config), raw_config=args.provider_config),
     )
     try:

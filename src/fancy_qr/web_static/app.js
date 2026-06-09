@@ -46,6 +46,7 @@ function formPayload() {
     size: Number(form.size.value),
     repair_attempts: Number(form.repair_attempts.value),
     effect_strength: Number(form.effect_strength.value),
+    grayscale_preview: form.grayscale_preview.checked,
   };
 }
 

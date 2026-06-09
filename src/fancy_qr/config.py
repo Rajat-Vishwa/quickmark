@@ -51,6 +51,7 @@ class PipelineConfig:
     image_size: int = 1400
     repair_attempts: int = 4
     effect_strength: float = 0.68
+    grayscale_preview: bool = False
     border_modules: int = 4
     module_pitch: int = 20
     provider: ProviderConfig = field(default_factory=ProviderConfig)

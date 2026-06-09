@@ -37,6 +37,7 @@ def generate():
             image_size=int(payload.get("size", 1400)),
             repair_attempts=int(payload.get("repair_attempts", 4)),
             effect_strength=float(payload.get("effect_strength", 0.68)),
+            grayscale_preview=bool(payload.get("grayscale_preview", False)),
             provider=ProviderConfig(),
         )
         result = run_preview(config)

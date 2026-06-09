@@ -14,21 +14,25 @@ WHITE = 255
 BLACK = 0
 
 
-def render_png(styled: StyledQR, image_size: int, variant: RenderVariant) -> Image.Image:
+def render_png(styled: StyledQR, image_size: int, variant: RenderVariant, grayscale_preview: bool = False) -> Image.Image:
     pitch = max(8, image_size // (styled.size + styled.border * 2))
     canvas_size = pitch * (styled.size + styled.border * 2)
     image = Image.new("L", (canvas_size, canvas_size), WHITE)
     draw = ImageDraw.Draw(image)
 
     if variant is RenderVariant.SCREEN:
-        _draw_screen_background(draw, canvas_size, pitch)
+        _draw_screen_background(draw, styled, canvas_size, pitch, grayscale_preview)
 
     for module in styled.modules:
         if not module.active or module.skip_render:
             continue
+        if _is_in_finder_area(module.row, module.col, styled.size):
+            continue
         x0 = (module.col + styled.border) * pitch
         y0 = (module.row + styled.border) * pitch
-        _draw_module(draw, module, pitch, x0, y0, variant)
+        _draw_module(draw, styled, module, pitch, x0, y0, variant, grayscale_preview)
+
+    _draw_finder_patterns(draw, styled, pitch, variant, grayscale_preview)
 
     if variant is RenderVariant.SCREEN and styled.style.halo:
         _draw_halo(draw, canvas_size, pitch)
@@ -36,7 +40,7 @@ def render_png(styled: StyledQR, image_size: int, variant: RenderVariant) -> Ima
     return image
 
 
-def render_svg(styled: StyledQR, image_size: int, variant: RenderVariant) -> str:
+def render_svg(styled: StyledQR, image_size: int, variant: RenderVariant, grayscale_preview: bool = False) -> str:
     pitch = max(8, image_size // (styled.size + styled.border * 2))
     canvas_size = pitch * (styled.size + styled.border * 2)
     parts = [
@@ -45,21 +49,18 @@ def render_svg(styled: StyledQR, image_size: int, variant: RenderVariant) -> str
         f'<rect width="{canvas_size}" height="{canvas_size}" fill="white" />',
     ]
     if variant is RenderVariant.SCREEN:
-        for idx in range(0, canvas_size, pitch * 2):
-            opacity = 0.04 if (idx // pitch) % 2 == 0 else 0.02
-            parts.append(
-                f'<line x1="{idx}" y1="0" x2="{idx}" y2="{canvas_size}" stroke="black" stroke-opacity="{opacity}" />'
-            )
-            parts.append(
-                f'<line x1="0" y1="{idx}" x2="{canvas_size}" y2="{idx}" stroke="black" stroke-opacity="{opacity}" />'
-            )
+        parts.extend(_screen_background_svg(styled, canvas_size, pitch, grayscale_preview))
 
     for module in styled.modules:
         if not module.active or module.skip_render:
             continue
+        if _is_in_finder_area(module.row, module.col, styled.size):
+            continue
         x0 = (module.col + styled.border) * pitch
         y0 = (module.row + styled.border) * pitch
-        parts.append(_module_svg(module, pitch, x0, y0))
+        parts.append(_module_svg(styled, module, pitch, x0, y0, grayscale_preview))
+
+    parts.extend(_finder_svg_parts(styled, pitch, variant, grayscale_preview))
 
     if variant is RenderVariant.SCREEN and styled.style.halo:
         inset = pitch
@@ -85,11 +86,31 @@ def image_to_bytes(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def _draw_screen_background(draw: ImageDraw.ImageDraw, canvas_size: int, pitch: int) -> None:
+def _draw_screen_background(draw: ImageDraw.ImageDraw, styled: StyledQR, canvas_size: int, pitch: int, grayscale_preview: bool) -> None:
+    visual_strength = _visual_strength(styled, grayscale_preview)
     for idx in range(0, canvas_size, pitch * 2):
         shade = 242 if (idx // pitch) % 2 == 0 else 248
         draw.line((idx, 0, idx, canvas_size), fill=shade, width=1)
         draw.line((0, idx, canvas_size, idx), fill=shade, width=1)
+    if visual_strength < 0.48:
+        return
+    band_count = 5
+    for band in range(band_count):
+        top = int(canvas_size * (0.08 + band * 0.18))
+        height = max(12, pitch + band * 2)
+        shade = max(208, 232 - band * 5)
+        draw.rounded_rectangle(
+            (-canvas_size * 0.08 + band * pitch, top, canvas_size * 0.94, top + height),
+            radius=max(16, pitch),
+            outline=shade,
+            width=max(2, pitch // 8),
+        )
+    if visual_strength >= 0.68:
+        for idx in range(4):
+            center_x = int(canvas_size * (0.18 + idx * 0.22))
+            center_y = int(canvas_size * (0.14 + idx * 0.2))
+            radius = max(22, pitch * (2 + idx))
+            draw.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), outline=236, width=max(3, pitch // 6))
 
 
 def _draw_halo(draw: ImageDraw.ImageDraw, canvas_size: int, pitch: int) -> None:
@@ -102,7 +123,17 @@ def _draw_halo(draw: ImageDraw.ImageDraw, canvas_size: int, pitch: int) -> None:
     )
 
 
-def _draw_module(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, x0: int, y0: int, variant: RenderVariant) -> None:
+def _draw_module(
+    draw: ImageDraw.ImageDraw,
+    styled: StyledQR,
+    module: StyledModule,
+    pitch: int,
+    x0: int,
+    y0: int,
+    variant: RenderVariant,
+    grayscale_preview: bool,
+) -> None:
+    visual_strength = _visual_strength(styled, grayscale_preview)
     padding = max(1, pitch // 10)
     if module.protected or variant is RenderVariant.PRINT:
         radius = 0
@@ -113,6 +144,8 @@ def _draw_module(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, x0
     span_w_px = module.span_w * pitch
     span_h_px = module.span_h * pitch
     box = (x0 + padding, y0 + padding, x0 + span_w_px - padding, y0 + span_h_px - padding)
+    if grayscale_preview and variant is RenderVariant.SCREEN and visual_strength >= 0.54 and styled.style.halo:
+        _draw_isometric_shadow(draw, box, pitch, visual_strength)
     _draw_base_shape(draw, module, box, fill, radius)
 
     if module.protected or variant is RenderVariant.PRINT:
@@ -175,6 +208,22 @@ def _draw_base_shape(
         draw.rounded_rectangle(box, radius=radius, fill=fill)
     else:
         draw.rectangle(box, fill=fill)
+
+
+def _draw_isometric_shadow(
+    draw: ImageDraw.ImageDraw,
+    box: tuple[int, int, int, int],
+    pitch: int,
+    strength: float,
+) -> None:
+    left, top, right, bottom = box
+    depth = max(1, int(pitch * (0.08 + strength * 0.12)))
+    right_face = [(right, top), (right + depth, top - depth), (right + depth, bottom - depth), (right, bottom)]
+    bottom_face = [(left, bottom), (right, bottom), (right + depth, bottom - depth), (left + depth, bottom - depth)]
+    draw.polygon(right_face, fill=96)
+    draw.polygon(bottom_face, fill=138)
+    highlight = max(1, depth // 2)
+    draw.line((left + highlight, top + highlight, right - highlight, top + highlight), fill=184, width=max(1, pitch // 12))
 
 
 def _draw_veins(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, x0: int, y0: int) -> None:
@@ -247,7 +296,7 @@ def _draw_ornament(draw: ImageDraw.ImageDraw, module: StyledModule, pitch: int, 
         )
 
 
-def _module_svg(module: StyledModule, pitch: int, x0: int, y0: int) -> str:
+def _module_svg(styled: StyledQR, module: StyledModule, pitch: int, x0: int, y0: int, grayscale_preview: bool) -> str:
     if module.protected:
         return f'<rect x="{x0}" y="{y0}" width="{pitch}" height="{pitch}" fill="black" />'
 
@@ -261,6 +310,9 @@ def _module_svg(module: StyledModule, pitch: int, x0: int, y0: int) -> str:
     height = span_h_px - padding * 2
     base = _base_svg(module, x, y, width, height, radius)
     ornaments = []
+    visual_strength = _visual_strength(styled, grayscale_preview)
+    if grayscale_preview and visual_strength >= 0.54 and styled.style.halo:
+        ornaments.extend(_isometric_shadow_svg((x, y, x + width, y + height), pitch, visual_strength))
     if module.connector_right:
         connector_width = max(2, pitch // 4)
         ornaments.append(
@@ -389,3 +441,165 @@ def _vein_svg(module: StyledModule, pitch: int, x0: int, y0: int, span_w_px: int
             f'<rect x="{x0 + span_w_px // 2 - vein // 2}" y="{y0 + pitch // 4}" width="{vein}" height="{span_h_px - pitch // 2}" fill="white" />'
         )
     return parts
+
+
+def _finder_origins(size: int) -> list[tuple[int, int]]:
+    return [(0, 0), (0, size - 7), (size - 7, 0)]
+
+
+def _is_in_finder_area(row: int, col: int, size: int) -> bool:
+    for top, left in _finder_origins(size):
+        if top <= row < top + 7 and left <= col < left + 7:
+            return True
+    return False
+
+
+def _draw_finder_patterns(draw: ImageDraw.ImageDraw, styled: StyledQR, pitch: int, variant: RenderVariant, grayscale_preview: bool) -> None:
+    for top, left in _finder_origins(styled.size):
+        x0 = (left + styled.border) * pitch
+        y0 = (top + styled.border) * pitch
+        _draw_finder_pattern(draw, styled, x0, y0, pitch, variant, grayscale_preview)
+
+
+def _draw_finder_pattern(
+    draw: ImageDraw.ImageDraw,
+    styled: StyledQR,
+    x0: int,
+    y0: int,
+    pitch: int,
+    variant: RenderVariant,
+    grayscale_preview: bool,
+) -> None:
+    visual_strength = _visual_strength(styled, grayscale_preview)
+    size_px = 7 * pitch
+    if grayscale_preview and variant is RenderVariant.SCREEN and visual_strength >= 0.54 and styled.style.halo:
+        _draw_isometric_shadow(draw, (x0, y0, x0 + size_px, y0 + size_px), pitch, min(1.0, visual_strength + 0.05))
+    outer = (x0, y0, x0 + size_px, y0 + size_px)
+    inner_white = (x0 + pitch, y0 + pitch, x0 + size_px - pitch, y0 + size_px - pitch)
+    core = (x0 + 2 * pitch, y0 + 2 * pitch, x0 + size_px - 2 * pitch, y0 + size_px - 2 * pitch)
+    _draw_chamfered_rect(draw, outer, BLACK, max(2, pitch // 3))
+    _draw_chamfered_rect(draw, inner_white, WHITE, max(2, pitch // 4))
+    _draw_chamfered_rect(draw, core, BLACK, max(2, pitch // 5))
+    if grayscale_preview and variant is RenderVariant.SCREEN and visual_strength >= 0.48:
+        inset = max(2, pitch // 5)
+        draw.rounded_rectangle(
+            (x0 + inset, y0 + inset, x0 + size_px - inset, y0 + size_px - inset),
+            radius=max(8, pitch // 2),
+            outline=172 if visual_strength >= 0.68 else 202,
+            width=max(1, pitch // 8),
+        )
+        draw.line((x0 + pitch, y0 + size_px - pitch, x0 + size_px - pitch, y0 + pitch), fill=212, width=max(1, pitch // 10))
+
+
+def _draw_chamfered_rect(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], fill: int, chamfer: int) -> None:
+    left, top, right, bottom = box
+    chamfer = min(chamfer, max(1, (right - left) // 4), max(1, (bottom - top) // 4))
+    points = [
+        (left + chamfer, top),
+        (right - chamfer, top),
+        (right, top + chamfer),
+        (right, bottom - chamfer),
+        (right - chamfer, bottom),
+        (left + chamfer, bottom),
+        (left, bottom - chamfer),
+        (left, top + chamfer),
+    ]
+    draw.polygon(points, fill=fill)
+
+
+def _finder_svg_parts(styled: StyledQR, pitch: int, variant: RenderVariant, grayscale_preview: bool) -> list[str]:
+    parts: list[str] = []
+    visual_strength = _visual_strength(styled, grayscale_preview)
+    for top, left in _finder_origins(styled.size):
+        x0 = (left + styled.border) * pitch
+        y0 = (top + styled.border) * pitch
+        parts.extend(_finder_svg(x0, y0, pitch, variant, visual_strength, styled.style.halo, grayscale_preview))
+    return parts
+
+
+def _finder_svg(x0: int, y0: int, pitch: int, variant: RenderVariant, strength: float, halo: bool, grayscale_preview: bool) -> list[str]:
+    visual_strength = strength
+    size_px = 7 * pitch
+    parts: list[str] = []
+    if grayscale_preview and variant is RenderVariant.SCREEN and visual_strength >= 0.54 and halo:
+        parts.extend(_isometric_shadow_svg((x0, y0, x0 + size_px, y0 + size_px), pitch, min(1.0, visual_strength + 0.05)))
+    parts.append(_chamfered_rect_svg((x0, y0, x0 + size_px, y0 + size_px), "black", max(2, pitch // 3)))
+    parts.append(_chamfered_rect_svg((x0 + pitch, y0 + pitch, x0 + size_px - pitch, y0 + size_px - pitch), "white", max(2, pitch // 4)))
+    parts.append(_chamfered_rect_svg((x0 + 2 * pitch, y0 + 2 * pitch, x0 + size_px - 2 * pitch, y0 + size_px - 2 * pitch), "black", max(2, pitch // 5)))
+    if grayscale_preview and variant is RenderVariant.SCREEN and visual_strength >= 0.48:
+        inset = max(2, pitch // 5)
+        parts.append(
+            f'<rect x="{x0 + inset}" y="{y0 + inset}" width="{size_px - inset * 2}" height="{size_px - inset * 2}" '
+            f'rx="{max(8, pitch // 2)}" ry="{max(8, pitch // 2)}" fill="none" stroke="{_gray(172 if visual_strength >= 0.68 else 202)}" stroke-width="{max(1, pitch // 8)}" />'
+        )
+        parts.append(
+            f'<line x1="{x0 + pitch}" y1="{y0 + size_px - pitch}" x2="{x0 + size_px - pitch}" y2="{y0 + pitch}" stroke="{_gray(212)}" stroke-width="{max(1, pitch // 10)}" />'
+        )
+    return parts
+
+
+def _chamfered_rect_svg(box: tuple[int, int, int, int], fill: str, chamfer: int) -> str:
+    left, top, right, bottom = box
+    chamfer = min(chamfer, max(1, (right - left) // 4), max(1, (bottom - top) // 4))
+    points = [
+        f"{left + chamfer},{top}",
+        f"{right - chamfer},{top}",
+        f"{right},{top + chamfer}",
+        f"{right},{bottom - chamfer}",
+        f"{right - chamfer},{bottom}",
+        f"{left + chamfer},{bottom}",
+        f"{left},{bottom - chamfer}",
+        f"{left},{top + chamfer}",
+    ]
+    return f'<polygon points="{" ".join(points)}" fill="{fill}" />'
+
+
+def _screen_background_svg(styled: StyledQR, canvas_size: int, pitch: int, grayscale_preview: bool) -> list[str]:
+    visual_strength = _visual_strength(styled, grayscale_preview)
+    parts = []
+    for idx in range(0, canvas_size, pitch * 2):
+        opacity = 0.04 if (idx // pitch) % 2 == 0 else 0.02
+        parts.append(f'<line x1="{idx}" y1="0" x2="{idx}" y2="{canvas_size}" stroke="black" stroke-opacity="{opacity}" />')
+        parts.append(f'<line x1="0" y1="{idx}" x2="{canvas_size}" y2="{idx}" stroke="black" stroke-opacity="{opacity}" />')
+    if visual_strength < 0.48:
+        return parts
+    for band in range(5):
+        top = int(canvas_size * (0.08 + band * 0.18))
+        height = max(12, pitch + band * 2)
+        shade = max(208, 232 - band * 5)
+        parts.append(
+            f'<rect x="{-canvas_size * 0.08 + band * pitch}" y="{top}" width="{canvas_size * 1.02}" height="{height}" '
+            f'rx="{max(16, pitch)}" ry="{max(16, pitch)}" fill="none" stroke="{_gray(shade)}" stroke-width="{max(2, pitch // 8)}" />'
+        )
+    if visual_strength >= 0.68:
+        for idx in range(4):
+            center_x = int(canvas_size * (0.18 + idx * 0.22))
+            center_y = int(canvas_size * (0.14 + idx * 0.2))
+            radius = max(22, pitch * (2 + idx))
+            parts.append(
+                f'<ellipse cx="{center_x}" cy="{center_y}" rx="{radius}" ry="{radius}" fill="none" stroke="{_gray(236)}" stroke-width="{max(3, pitch // 6)}" />'
+            )
+    return parts
+
+
+def _isometric_shadow_svg(box: tuple[int, int, int, int], pitch: int, strength: float) -> list[str]:
+    left, top, right, bottom = box
+    depth = max(1, int(pitch * (0.08 + strength * 0.12)))
+    right_face = f"{right},{top} {right + depth},{top - depth} {right + depth},{bottom - depth} {right},{bottom}"
+    bottom_face = f"{left},{bottom} {right},{bottom} {right + depth},{bottom - depth} {left + depth},{bottom - depth}"
+    return [
+        f'<polygon points="{right_face}" fill="{_gray(96)}" />',
+        f'<polygon points="{bottom_face}" fill="{_gray(138)}" />',
+        f'<line x1="{left + max(1, depth // 2)}" y1="{top + max(1, depth // 2)}" x2="{right - max(1, depth // 2)}" y2="{top + max(1, depth // 2)}" stroke="{_gray(184)}" stroke-width="{max(1, pitch // 12)}" />',
+    ]
+
+
+def _gray(value: int) -> str:
+    value = max(0, min(255, value))
+    return f"#{value:02x}{value:02x}{value:02x}"
+
+
+def _visual_strength(styled: StyledQR, grayscale_preview: bool) -> float:
+    if not grayscale_preview:
+        return 0.0
+    return max(0.0, styled.style.effect_strength * (1.0 - styled.attempt * 0.26))

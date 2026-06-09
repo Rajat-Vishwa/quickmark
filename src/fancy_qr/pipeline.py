@@ -44,14 +44,14 @@ def _render_variants(config: PipelineConfig, styled, provider) -> list[RenderedP
     variants = [RenderVariant.PRINT, RenderVariant.SCREEN] if config.variant is RenderVariant.BOTH else [config.variant]
     assets: list[RenderedPreviewAsset] = []
     for variant in variants:
-        image = render_png(styled, image_size=config.image_size, variant=variant)
+        image = render_png(styled, image_size=config.image_size, variant=variant, grayscale_preview=config.grayscale_preview)
         image = provider.transform(image)
         decoded = decode_payload(image)
         assets.append(
             RenderedPreviewAsset(
                 variant=variant,
                 png_bytes=image_to_bytes(image),
-                svg_text=render_svg(styled, image_size=config.image_size, variant=variant),
+                svg_text=render_svg(styled, image_size=config.image_size, variant=variant, grayscale_preview=config.grayscale_preview),
                 decoded_payload=decoded,
             )
         )
