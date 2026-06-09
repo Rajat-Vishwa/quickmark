@@ -7,11 +7,49 @@ from xml.sax.saxutils import escape
 from PIL import Image, ImageDraw
 
 from .config import RenderVariant
-from .types import StyledModule, StyledQR
+from .types import QRGrid, StyledModule, StyledQR
 
 
 WHITE = 255
 BLACK = 0
+
+
+def render_plain_png(grid: QRGrid, image_size: int) -> Image.Image:
+    pitch = max(8, image_size // (grid.size + grid.border * 2))
+    canvas_size = pitch * (grid.size + grid.border * 2)
+    image = Image.new("L", (canvas_size, canvas_size), WHITE)
+    draw = ImageDraw.Draw(image)
+
+    for row in range(grid.size):
+        for col in range(grid.size):
+            if not grid.matrix[row][col]:
+                continue
+            x0 = (col + grid.border) * pitch
+            y0 = (row + grid.border) * pitch
+            draw.rectangle((x0, y0, x0 + pitch - 1, y0 + pitch - 1), fill=BLACK)
+
+    return image
+
+
+def render_plain_svg(grid: QRGrid, image_size: int) -> str:
+    pitch = max(8, image_size // (grid.size + grid.border * 2))
+    canvas_size = pitch * (grid.size + grid.border * 2)
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {canvas_size} {canvas_size}" '
+        f'width="{canvas_size}" height="{canvas_size}">',
+        f'<rect width="{canvas_size}" height="{canvas_size}" fill="white" />',
+    ]
+
+    for row in range(grid.size):
+        for col in range(grid.size):
+            if not grid.matrix[row][col]:
+                continue
+            x0 = (col + grid.border) * pitch
+            y0 = (row + grid.border) * pitch
+            parts.append(f'<rect x="{x0}" y="{y0}" width="{pitch}" height="{pitch}" fill="black" />')
+
+    parts.append("</svg>")
+    return "\n".join(parts)
 
 
 def render_png(styled: StyledQR, image_size: int, variant: RenderVariant, grayscale_preview: bool = False) -> Image.Image:

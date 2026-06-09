@@ -23,6 +23,24 @@ def test_web_generate_returns_preview_payload() -> None:
     assert payload["assets"][0]["png_data_url"].startswith("data:image/png;base64,")
 
 
+def test_web_generate_accepts_plain_text_and_normal_mode() -> None:
+    client = app.test_client()
+    response = client.post(
+        "/api/generate",
+        json={
+            "payload_text": "wifi:T:WPA;S:Office;P:not-a-url;;",
+            "qr_mode": "normal",
+            "variant": "screen",
+            "size": 768,
+        },
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["payload_text"] == "wifi:T:WPA;S:Office;P:not-a-url;;"
+    assert len(payload["assets"]) == 1
+    assert payload["assets"][0]["decoded"]
+
+
 def test_web_generate_rejects_too_small_fixed_version() -> None:
     client = app.test_client()
     response = client.post(

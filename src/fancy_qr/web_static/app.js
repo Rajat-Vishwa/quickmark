@@ -10,6 +10,9 @@ const sizeInput = form.querySelector('input[name="size"]');
 const repairAttempts = form.querySelector('input[name="repair_attempts"]');
 const seedInput = form.querySelector('input[name="seed"]');
 const qrVersionSelect = document.getElementById("qr-version");
+const qrModeSelect = document.getElementById("qr-mode");
+const advancedControls = document.getElementById("advanced-controls");
+const randomizeSeed = document.getElementById("randomize-seed");
 
 for (let version = 1; version <= 40; version += 1) {
   const option = document.createElement("option");
@@ -24,12 +27,21 @@ function syncLabels() {
   document.getElementById("repair-attempts-value").textContent = repairAttempts.value;
 }
 
+function syncMode() {
+  const isStyled = qrModeSelect.value === "styled";
+  advancedControls.hidden = !isStyled;
+  randomizeSeed.hidden = !isStyled;
+  metricAttempt.closest(".metric").hidden = !isStyled;
+}
+
 syncLabels();
+syncMode();
 effectStrength.addEventListener("input", syncLabels);
 sizeInput.addEventListener("input", syncLabels);
 repairAttempts.addEventListener("input", syncLabels);
+qrModeSelect.addEventListener("change", syncMode);
 
-document.getElementById("randomize-seed").addEventListener("click", () => {
+randomizeSeed.addEventListener("click", () => {
   seedInput.value = String(Math.floor(Math.random() * 100000));
   queuePreview();
 });
@@ -38,7 +50,8 @@ let previewTimer = null;
 
 function formPayload() {
   return {
-    payload_url: form.payload_url.value,
+    payload_text: form.payload_text.value,
+    qr_mode: form.qr_mode.value,
     style_preset: form.style_preset.value,
     qr_version: form.qr_version.value === "" ? null : Number(form.qr_version.value),
     seed: Number(form.seed.value),
@@ -51,7 +64,7 @@ function formPayload() {
 }
 
 async function renderPreview() {
-  statusLine.textContent = "Rendering and validating preview...";
+  statusLine.textContent = "Generating and validating QR...";
   try {
     const response = await fetch("/api/generate", {
       method: "POST",
@@ -65,7 +78,7 @@ async function renderPreview() {
     metricVersion.textContent = `V${data.qr_version}`;
     metricAttempt.textContent = String(data.attempt_used);
     metricScan.textContent = data.assets.every((asset) => asset.decoded) ? "Validated" : "Partial";
-    statusLine.textContent = "Preview updated.";
+    statusLine.textContent = "QR ready.";
     previewGrid.innerHTML = "";
     for (const asset of data.assets) {
       const card = document.createElement("article");
@@ -76,7 +89,7 @@ async function renderPreview() {
           <span class="badge ${asset.decoded ? "" : "bad"}">${asset.decoded ? "Scannable" : "Unverified"}</span>
         </header>
         <div class="preview-frame">
-          <img src="${asset.png_data_url}" alt="${asset.variant} qr preview">
+          <img src="${asset.png_data_url}" alt="${asset.variant} qr code">
         </div>
         <div class="download-row">
           <a href="${asset.png_data_url}" download="qr_${asset.variant}.png">PNG</a>
@@ -105,7 +118,7 @@ form.addEventListener("submit", (event) => {
 });
 
 for (const element of form.elements) {
-  if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement) {
+  if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) {
     element.addEventListener("input", queuePreview);
     element.addEventListener("change", queuePreview);
   }

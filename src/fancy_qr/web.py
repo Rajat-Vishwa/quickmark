@@ -5,7 +5,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
-from .config import PipelineConfig, ProviderConfig, RenderVariant, StylePreset
+from .config import PipelineConfig, ProviderConfig, QRMode, RenderVariant, StylePreset
 from .errors import QRVersionSelectionError
 from .pipeline import run_preview
 
@@ -19,6 +19,7 @@ def index():
     return render_template(
         "index.html",
         presets=[preset.value for preset in StylePreset],
+        qr_modes=[mode.value for mode in QRMode],
         variants=[variant.value for variant in RenderVariant],
     )
 
@@ -27,9 +28,11 @@ def index():
 def generate():
     payload = request.get_json(force=True)
     try:
+        payload_text = payload.get("payload_text", payload.get("payload_url", ""))
         config = PipelineConfig(
-            payload_url=payload["payload_url"],
+            payload_url=payload_text,
             output_dir=Path(".ui-preview"),
+            qr_mode=QRMode(payload.get("qr_mode", QRMode.NORMAL.value)),
             style_preset=StylePreset(payload.get("style_preset", StylePreset.FUTURISTIC.value)),
             qr_version=payload.get("qr_version"),
             seed=int(payload.get("seed", 7)),
@@ -61,6 +64,7 @@ def generate():
 
     return jsonify(
         {
+            "payload_text": result.payload_url,
             "payload_url": result.payload_url,
             "qr_version": result.qr_version,
             "attempt_used": result.attempt_used,

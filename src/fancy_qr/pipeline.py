@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .config import PipelineConfig, RenderVariant
+from .config import PipelineConfig, QRMode, RenderVariant
 from .presets import resolve_style_parameters
 from .providers import load_provider
 from .qr import build_qr_grid
-from .render import image_to_bytes, render_png, render_svg, write_svg
+from .render import image_to_bytes, render_plain_png, render_plain_svg, render_png, render_svg, write_svg
 from .style import style_qr
 from .types import PipelineResult, PreviewResult, RenderedAsset, RenderedPreviewAsset
 from .validate import decode_payload
@@ -30,6 +30,12 @@ def run_preview(config: PipelineConfig) -> PreviewResult:
     grid = build_qr_grid(config.payload_url, border=config.border_modules, qr_version=config.qr_version)
     provider = load_provider(config.provider)
 
+    if config.qr_mode is QRMode.NORMAL:
+        assets = _render_plain_variants(config, grid, provider)
+        if all(asset.decoded_payload == config.payload_url for asset in assets):
+            return PreviewResult(payload_url=config.payload_url, qr_version=grid.version, attempt_used=0, assets=assets)
+        raise RuntimeError("Failed to generate a scannable QR code")
+
     for attempt in range(config.repair_attempts):
         params = resolve_style_parameters(config.style_preset, attempt, config.effect_strength)
         styled = style_qr(grid, params=params, seed=config.seed, attempt=attempt)
@@ -38,6 +44,24 @@ def run_preview(config: PipelineConfig) -> PreviewResult:
             return PreviewResult(payload_url=config.payload_url, qr_version=grid.version, attempt_used=attempt, assets=assets)
 
     raise RuntimeError("Failed to generate a scannable QR code after all repair attempts")
+
+
+def _render_plain_variants(config: PipelineConfig, grid, provider) -> list[RenderedPreviewAsset]:
+    variants = [RenderVariant.PRINT, RenderVariant.SCREEN] if config.variant is RenderVariant.BOTH else [config.variant]
+    assets: list[RenderedPreviewAsset] = []
+    for variant in variants:
+        image = render_plain_png(grid, image_size=config.image_size)
+        image = provider.transform(image)
+        decoded = decode_payload(image)
+        assets.append(
+            RenderedPreviewAsset(
+                variant=variant,
+                png_bytes=image_to_bytes(image),
+                svg_text=render_plain_svg(grid, image_size=config.image_size),
+                decoded_payload=decoded,
+            )
+        )
+    return assets
 
 
 def _render_variants(config: PipelineConfig, styled, provider) -> list[RenderedPreviewAsset]:

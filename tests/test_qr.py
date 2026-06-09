@@ -32,4 +32,4 @@ def test_too_small_fixed_qr_version_raises_helpful_error() -> None:
             qr_version=1,
         )
     assert exc.value.proposed_version is not None
-    assert "Choose a bigger QR version or shorten the URL." in str(exc.value)
+    assert "Choose a bigger QR version or shorten the text." in str(exc.value)

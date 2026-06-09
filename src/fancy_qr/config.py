@@ -11,6 +11,11 @@ class RenderVariant(str, Enum):
     BOTH = "both"
 
 
+class QRMode(str, Enum):
+    NORMAL = "normal"
+    STYLED = "styled"
+
+
 class StylePreset(str, Enum):
     FUTURISTIC = "futuristic"
     CIRCUIT = "circuit"
@@ -44,6 +49,7 @@ class ProviderConfig:
 class PipelineConfig:
     payload_url: str
     output_dir: Path
+    qr_mode: QRMode = QRMode.STYLED
     style_preset: StylePreset = StylePreset.FUTURISTIC
     qr_version: int | None = None
     seed: int = 7
@@ -57,8 +63,8 @@ class PipelineConfig:
     provider: ProviderConfig = field(default_factory=ProviderConfig)
 
     def __post_init__(self) -> None:
-        if not self.payload_url.startswith(("http://", "https://")):
-            raise ValueError("payload_url must start with http:// or https://")
+        if not self.payload_url.strip():
+            raise ValueError("payload text is required")
         if self.image_size < 256:
             raise ValueError("image_size must be at least 256")
         if self.repair_attempts < 1:
