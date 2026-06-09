@@ -11,6 +11,11 @@ class RenderVariant(str, Enum):
     BOTH = "both"
 
 
+class CodeType(str, Enum):
+    QR = "qr"
+    PDF417 = "pdf417"
+
+
 class QRMode(str, Enum):
     NORMAL = "normal"
     STYLED = "styled"
@@ -49,6 +54,7 @@ class ProviderConfig:
 class PipelineConfig:
     payload_url: str
     output_dir: Path
+    code_type: CodeType = CodeType.QR
     qr_mode: QRMode = QRMode.STYLED
     style_preset: StylePreset = StylePreset.FUTURISTIC
     qr_version: int | None = None

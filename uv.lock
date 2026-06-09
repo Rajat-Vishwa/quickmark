@@ -56,6 +56,7 @@ source = { editable = "." }
 dependencies = [
     { name = "flask" },
     { name = "opencv-python-headless" },
+    { name = "pdf417gen" },
     { name = "pillow" },
     { name = "segno" },
 ]
@@ -69,6 +70,7 @@ dev = [
 requires-dist = [
     { name = "flask", specifier = ">=3.0.0" },
     { name = "opencv-python-headless", specifier = ">=4.10.0.84" },
+    { name = "pdf417gen", specifier = ">=0.8.1" },
     { name = "pillow", specifier = ">=10.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2.0" },
     { name = "segno", specifier = ">=1.6.1" },
@@ -283,6 +285,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/df/de/0d2b39fb4af88a0258f3bac87dfcbb48e73fbdea4a2ed0e2213f9a4c2f9a/packaging-26.1.tar.gz", hash = "sha256:f042152b681c4bfac5cae2742a55e103d27ab2ec0f3d88037136b6bfe7c9c5de", size = 215519, upload-time = "2026-04-14T21:12:49.362Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7a/c2/920ef838e2f0028c8262f16101ec09ebd5969864e5a64c4c05fad0617c56/packaging-26.1-py3-none-any.whl", hash = "sha256:5d9c0669c6285e491e0ced2eee587eaf67b670d94a19e94e3984a481aba6802f", size = 95831, upload-time = "2026-04-14T21:12:47.56Z" },
+]
+
+[[package]]
+name = "pdf417gen"
+version = "0.8.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pillow" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/92/77/d7cac091ffda16c7c6adddcb44cf5e46e2fc32f3b30b0c902b75a88f5a31/pdf417gen-0.8.1.tar.gz", hash = "sha256:0bd42ed67af5e5f681d4202de6065a359c9b43a8790ff534f5f0490b9516893d", size = 1786483, upload-time = "2025-01-23T10:30:46.377Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/91/5b/8baf6a8d7c5aa948816c960a833ce1c7cdc89823fb7b345392ad8f9b7e1e/pdf417gen-0.8.1-py3-none-any.whl", hash = "sha256:f0a3e46bc0edbf7dfbef36ae080b20380cc64fe511bb5e6300d3f53c9d57fed9", size = 25512, upload-time = "2025-01-23T10:30:43.283Z" },
 ]
 
 [[package]]

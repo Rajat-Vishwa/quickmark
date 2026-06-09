@@ -10,9 +10,14 @@ const sizeInput = form.querySelector('input[name="size"]');
 const repairAttempts = form.querySelector('input[name="repair_attempts"]');
 const seedInput = form.querySelector('input[name="seed"]');
 const qrVersionSelect = document.getElementById("qr-version");
+const codeTypeSelect = document.getElementById("code-type");
 const qrModeSelect = document.getElementById("qr-mode");
-const advancedControls = document.getElementById("advanced-controls");
+const qrModeField = document.getElementById("qr-mode-field");
+const qrVersionField = document.getElementById("qr-version-field");
+const presetControls = document.getElementById("preset-controls");
+const styledControls = document.getElementById("styled-controls");
 const randomizeSeed = document.getElementById("randomize-seed");
+const generateButton = document.getElementById("generate-button");
 
 for (let version = 1; version <= 40; version += 1) {
   const option = document.createElement("option");
@@ -28,10 +33,16 @@ function syncLabels() {
 }
 
 function syncMode() {
-  const isStyled = qrModeSelect.value === "styled";
-  advancedControls.hidden = !isStyled;
+  const isQr = codeTypeSelect.value === "qr";
+  const isStyled = isQr && qrModeSelect.value === "styled";
+  qrModeField.hidden = !isQr;
+  qrVersionField.hidden = !isQr;
+  presetControls.hidden = !isStyled;
+  styledControls.hidden = !isStyled;
   randomizeSeed.hidden = !isStyled;
   metricAttempt.closest(".metric").hidden = !isStyled;
+  metricVersion.closest(".metric").hidden = !isQr;
+  generateButton.textContent = isQr ? "Generate QR" : "Generate Barcode";
 }
 
 syncLabels();
@@ -39,6 +50,7 @@ syncMode();
 effectStrength.addEventListener("input", syncLabels);
 sizeInput.addEventListener("input", syncLabels);
 repairAttempts.addEventListener("input", syncLabels);
+codeTypeSelect.addEventListener("change", syncMode);
 qrModeSelect.addEventListener("change", syncMode);
 
 randomizeSeed.addEventListener("click", () => {
@@ -51,6 +63,7 @@ let previewTimer = null;
 function formPayload() {
   return {
     payload_text: form.payload_text.value,
+    code_type: form.code_type.value,
     qr_mode: form.qr_mode.value,
     style_preset: form.style_preset.value,
     qr_version: form.qr_version.value === "" ? null : Number(form.qr_version.value),
@@ -64,7 +77,7 @@ function formPayload() {
 }
 
 async function renderPreview() {
-  statusLine.textContent = "Generating and validating QR...";
+  statusLine.textContent = codeTypeSelect.value === "qr" ? "Generating and validating QR..." : "Generating PDF417 barcode...";
   try {
     const response = await fetch("/api/generate", {
       method: "POST",
@@ -75,10 +88,10 @@ async function renderPreview() {
     if (!response.ok) {
       throw data;
     }
-    metricVersion.textContent = `V${data.qr_version}`;
+    metricVersion.textContent = data.qr_version ? `V${data.qr_version}` : "n/a";
     metricAttempt.textContent = String(data.attempt_used);
-    metricScan.textContent = data.assets.every((asset) => asset.decoded) ? "Validated" : "Partial";
-    statusLine.textContent = "QR ready.";
+    metricScan.textContent = data.code_type === "qr" ? (data.assets.every((asset) => asset.decoded) ? "Validated" : "Partial") : "Generated";
+    statusLine.textContent = data.code_type === "qr" ? "QR ready." : "Barcode ready.";
     previewGrid.innerHTML = "";
     for (const asset of data.assets) {
       const card = document.createElement("article");
@@ -89,11 +102,11 @@ async function renderPreview() {
           <span class="badge ${asset.decoded ? "" : "bad"}">${asset.decoded ? "Scannable" : "Unverified"}</span>
         </header>
         <div class="preview-frame">
-          <img src="${asset.png_data_url}" alt="${asset.variant} qr code">
+          <img src="${asset.png_data_url}" alt="${asset.variant} ${data.code_type} code">
         </div>
         <div class="download-row">
-          <a href="${asset.png_data_url}" download="qr_${asset.variant}.png">PNG</a>
-          <a href="${asset.svg_data_url}" download="qr_${asset.variant}.svg">SVG</a>
+          <a href="${asset.png_data_url}" download="${data.code_type}_${asset.variant}.png">PNG</a>
+          <a href="${asset.svg_data_url}" download="${data.code_type}_${asset.variant}.svg">SVG</a>
         </div>
       `;
       previewGrid.appendChild(card);

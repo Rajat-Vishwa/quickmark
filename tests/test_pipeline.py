@@ -4,7 +4,7 @@ import uuid
 
 from PIL import Image
 
-from fancy_qr.config import PipelineConfig, ProviderConfig, RenderVariant
+from fancy_qr.config import CodeType, PipelineConfig, ProviderConfig, RenderVariant
 from fancy_qr.pipeline import run_pipeline
 from fancy_qr.providers import DisabledProvider, StylizationProvider, load_provider
 
@@ -57,6 +57,25 @@ def test_pipeline_validates_multiple_payload_lengths() -> None:
         )
         assert result.assets[0].decoded_payload == payload
         assert result.qr_version >= 1
+    shutil.rmtree(tmp_path)
+
+
+def test_pipeline_exports_pdf417_barcode() -> None:
+    tmp_path = scratch_dir("pdf417")
+    result = run_pipeline(
+        PipelineConfig(
+            payload_url="Driver license sample text",
+            output_dir=tmp_path,
+            code_type=CodeType.PDF417,
+            variant=RenderVariant.SCREEN,
+            image_size=768,
+        )
+    )
+    assert result.qr_version == 0
+    assert len(result.assets) == 1
+    assert result.assets[0].decoded_payload == "Driver license sample text"
+    assert result.assets[0].png_path.exists()
+    assert result.assets[0].svg_path.exists()
     shutil.rmtree(tmp_path)
 
 

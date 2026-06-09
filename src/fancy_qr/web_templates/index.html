@@ -11,8 +11,8 @@
       <section class="hero">
         <div>
           <p class="eyebrow">QR Generator</p>
-          <h1>Create a clean QR code for any text.</h1>
-          <p class="lede">Generate standard QR codes by default, or switch to a stylized preview when you want something more expressive.</p>
+          <h1>Create clean codes for any text.</h1>
+          <p class="lede">Generate standard QR codes, stylized QR codes, or PDF417 2D barcodes from the same simple form.</p>
         </div>
         <div class="hero-card">
           <div class="metric">
@@ -39,6 +39,14 @@
             </label>
 
             <div class="grid-two">
+              <label class="field" id="qr-mode-field">
+                <span>Code Type</span>
+                <select name="code_type" id="code-type">
+                  {% for code_type in code_types %}
+                  <option value="{{ code_type }}" {% if code_type == "qr" %}selected{% endif %}>{{ code_type }}</option>
+                  {% endfor %}
+                </select>
+              </label>
               <label class="field">
                 <span>QR Style</span>
                 <select name="qr_mode" id="qr-mode">
@@ -47,6 +55,9 @@
                   {% endfor %}
                 </select>
               </label>
+            </div>
+
+            <div class="grid-two">
               <label class="field">
                 <span>Render</span>
                 <select name="variant">
@@ -55,10 +66,7 @@
                   {% endfor %}
                 </select>
               </label>
-            </div>
-
-            <div class="advanced-controls" id="advanced-controls">
-              <div class="grid-two">
+              <div class="advanced-controls" id="preset-controls">
                 <label class="field">
                   <span>Style Preset</span>
                   <select name="style_preset">
@@ -67,11 +75,14 @@
                     {% endfor %}
                   </select>
                 </label>
-                <label class="field">
-                  <span>Seed</span>
-                  <input type="number" name="seed" value="42" min="0" step="1">
-                </label>
               </div>
+            </div>
+
+            <div class="advanced-controls" id="styled-controls">
+              <label class="field" id="qr-version-field">
+                <span>Seed</span>
+                <input type="number" name="seed" value="42" min="0" step="1">
+              </label>
 
               <label class="field slider-field">
                 <div class="slider-head">
@@ -115,7 +126,7 @@
             </div>
 
             <div class="actions">
-              <button type="submit">Generate QR</button>
+              <button type="submit" id="generate-button">Generate Code</button>
               <button type="button" class="ghost" id="randomize-seed">Randomize Seed</button>
             </div>
           </form>

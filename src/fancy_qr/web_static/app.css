@@ -117,9 +117,7 @@ h1 {
   gap: 14px;
 }
 
-.advanced-controls[hidden],
-.metric[hidden],
-button[hidden] {
+[hidden] {
   display: none;
 }
 

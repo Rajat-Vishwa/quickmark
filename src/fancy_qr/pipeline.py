@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .config import PipelineConfig, QRMode, RenderVariant
+from .barcode import render_pdf417_png, render_pdf417_svg
+from .config import CodeType, PipelineConfig, QRMode, RenderVariant
 from .presets import resolve_style_parameters
 from .providers import load_provider
 from .qr import build_qr_grid
@@ -27,6 +28,10 @@ def run_pipeline(config: PipelineConfig) -> PipelineResult:
 
 
 def run_preview(config: PipelineConfig) -> PreviewResult:
+    if config.code_type is CodeType.PDF417:
+        assets = _render_pdf417_variants(config)
+        return PreviewResult(payload_url=config.payload_url, qr_version=0, attempt_used=0, assets=assets)
+
     grid = build_qr_grid(config.payload_url, border=config.border_modules, qr_version=config.qr_version)
     provider = load_provider(config.provider)
 
@@ -44,6 +49,22 @@ def run_preview(config: PipelineConfig) -> PreviewResult:
             return PreviewResult(payload_url=config.payload_url, qr_version=grid.version, attempt_used=attempt, assets=assets)
 
     raise RuntimeError("Failed to generate a scannable QR code after all repair attempts")
+
+
+def _render_pdf417_variants(config: PipelineConfig) -> list[RenderedPreviewAsset]:
+    variants = [RenderVariant.PRINT, RenderVariant.SCREEN] if config.variant is RenderVariant.BOTH else [config.variant]
+    assets: list[RenderedPreviewAsset] = []
+    for variant in variants:
+        image = render_pdf417_png(config.payload_url, image_size=config.image_size)
+        assets.append(
+            RenderedPreviewAsset(
+                variant=variant,
+                png_bytes=image_to_bytes(image),
+                svg_text=render_pdf417_svg(config.payload_url, image_size=config.image_size),
+                decoded_payload=config.payload_url,
+            )
+        )
+    return assets
 
 
 def _render_plain_variants(config: PipelineConfig, grid, provider) -> list[RenderedPreviewAsset]:

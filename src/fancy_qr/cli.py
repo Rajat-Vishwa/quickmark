@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .config import PipelineConfig, ProviderConfig, QRMode, RenderVariant, StylePreset
+from .config import CodeType, PipelineConfig, ProviderConfig, QRMode, RenderVariant, StylePreset
 from .errors import QRVersionSelectionError
 from .pipeline import run_pipeline
 
@@ -12,6 +12,7 @@ from .pipeline import run_pipeline
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Generate scannable QR codes.")
     parser.add_argument("--payload-url", required=True, help="Text to encode. URLs, plain text, and other QR payloads are accepted.")
+    parser.add_argument("--code-type", choices=[item.value for item in CodeType], default=CodeType.QR.value)
     parser.add_argument("--qr-mode", choices=[item.value for item in QRMode], default=QRMode.STYLED.value)
     parser.add_argument("--style-preset", choices=[item.value for item in StylePreset], default=StylePreset.FUTURISTIC.value)
     parser.add_argument("--qr-version", type=int, help="Optional fixed QR version between 1 and 40. Omit for automatic sizing.")
@@ -32,6 +33,7 @@ def main() -> None:
     config = PipelineConfig(
         payload_url=args.payload_url,
         output_dir=args.output_dir,
+        code_type=CodeType(args.code_type),
         qr_mode=QRMode(args.qr_mode),
         style_preset=StylePreset(args.style_preset),
         qr_version=args.qr_version,
@@ -51,7 +53,7 @@ def main() -> None:
     for asset in result.assets:
         print(
             f"{asset.variant.value}: {asset.png_path} {asset.svg_path} "
-            f"decoded={asset.decoded_payload == result.payload_url} qr_version={result.qr_version}"
+            f"decoded={asset.decoded_payload == result.payload_url} qr_version={result.qr_version or 'n/a'}"
         )
 
 
